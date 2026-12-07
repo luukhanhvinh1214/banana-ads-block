@@ -24,14 +24,10 @@ const siteHost = $("site-host");
 const siteBtn = $("site-toggle");
 const blockWrap = $("block");
 const blockBtn = $("block-toggle");
-const blockState = $("block-state");
 const blockCount = $("block-count");
 const blockClear = $("block-clear");
-const blockNote = $("block-note");
 
 const OPTS = ["cosmetic", "banners", "popup", "popunder", "video", "trackers"];
-
-const SITE_NAMES = { facebook: "Facebook", tiktok: "TikTok" };
 
 let host = "";
 let siteAllowed = false;
@@ -46,7 +42,7 @@ const renderPower = (on) => {
 };
 
 const renderSite = () => {
-  siteHost.textContent = host || "không áp dụng cho trang này";
+  siteHost.textContent = host || "Không áp dụng";
   siteBtn.disabled = !host;
   siteWrap.classList.toggle("allowed", siteAllowed);
   siteBtn.textContent = siteAllowed ? "Bật lại cho trang này" : "Bỏ qua trang này";
@@ -57,18 +53,12 @@ const renderSite = () => {
 const renderBlock = () => {
   blockWrap.hidden = !site;
   if (!site) return;
-  const where = SITE_NAMES[site] || site;
   blockWrap.classList.toggle("on", blockOn);
   blockBtn.setAttribute("aria-checked", blockOn ? "true" : "false");
-  blockState.textContent = blockOn
-    ? "Đang bật cho " + where
-    : "Đang tắt — chỉ ẩn bài quảng cáo, không đụng tới người đăng";
   blockCount.textContent = posters.length
     ? "Đã chặn " + posters.length + " tài khoản"
     : "Chưa chặn ai";
   blockClear.hidden = !posters.length;
-  // Chỉ Facebook có chỗ chặn hẳn phía máy chủ; TikTok thì không.
-  blockNote.hidden = !blockOn || site !== "facebook";
 };
 
 const load = async () => {

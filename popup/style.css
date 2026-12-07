@@ -59,7 +59,7 @@
 body {
   width: 380px;
   margin: 0;
-  padding: 0 0 16px;
+  padding: 0 0 12px;
   background: var(--surface);
   color: var(--ink);
   font-family: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -74,7 +74,7 @@ body {
   align-items: center;
   gap: 14px;
   background: linear-gradient(135deg, #f7d154, #fdf8e8 45%, #f0c419 75%, #e0a800);
-  padding: 16px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -85,7 +85,7 @@ body {
 
 .brand img {
   width: 100%;
-  max-width: 96px;
+  max-width: 64px;
   height: auto;
   display: block;
 }
@@ -111,8 +111,11 @@ body {
 
 /* ===== Tên tiện ích ===== */
 .title {
-  padding: 14px 16px 0;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px 0;
 }
 
 .title h1 {
@@ -123,8 +126,6 @@ body {
 }
 
 .title .version {
-  display: inline-block;
-  margin-top: 6px;
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--accent);
@@ -133,19 +134,13 @@ body {
   font-weight: 600;
 }
 
-.title .tagline {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
 /* ===== Công tắc tổng ===== */
 .power {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 14px 16px 0;
-  padding: 11px 13px;
+  margin: 10px 16px 0;
+  padding: 8px 13px;
   border: 1px solid var(--accent);
   border-radius: 10px;
   background: var(--surface-alt);
@@ -155,21 +150,10 @@ body {
   border-color: var(--line);
 }
 
-.power-text {
+.power-state {
   flex: 1;
-  min-width: 0;
-}
-
-.power-title {
   font-size: 13px;
   font-weight: 700;
-  color: var(--ink);
-}
-
-.power-state {
-  margin-top: 2px;
-  font-size: 11.5px;
-  line-height: 1.4;
   color: var(--accent-strong);
 }
 
@@ -214,7 +198,7 @@ body {
   align-items: center;
   gap: 10px;
   margin: 10px 16px 0;
-  padding: 9px 13px;
+  padding: 7px 13px;
   border: 1px solid var(--line);
   border-radius: 10px;
 }
@@ -224,19 +208,9 @@ body {
   background: var(--warn-bg);
 }
 
-.site-text {
+.site-host {
   flex: 1;
   min-width: 0;
-}
-
-.site-title {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  color: var(--muted);
-}
-
-.site-host {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--ink);
@@ -271,7 +245,7 @@ body {
 /* ===== Chặn tài khoản quảng cáo, chỉ hiện trên Facebook và TikTok ===== */
 .block {
   margin: 10px 16px 0;
-  padding: 9px 13px;
+  padding: 8px 13px;
   border: 1px solid var(--line);
   border-radius: 10px;
 }
@@ -287,26 +261,11 @@ body {
   gap: 12px;
 }
 
-.block-text {
-  flex: 1;
-  min-width: 0;
-}
-
 .block-title {
+  flex: 1;
   font-size: 13px;
   font-weight: 700;
   color: var(--ink);
-}
-
-.block-state {
-  margin-top: 2px;
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-
-.block.on .block-state {
-  color: var(--accent-strong);
 }
 
 .block .switch {
@@ -325,20 +284,13 @@ body {
   transform: translateX(20px);
 }
 
-.block-note {
-  margin-top: 7px;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--muted);
-}
-
 .block-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 7px;
-  padding-top: 7px;
+  margin-top: 6px;
+  padding-top: 6px;
   border-top: 1px solid var(--line);
   font-size: 11.5px;
   color: var(--muted);
@@ -347,7 +299,7 @@ body {
 /* ===== Khối nội dung ===== */
 section {
   padding: 0 16px;
-  margin-top: 16px;
+  margin-top: 10px;
 }
 
 h2 {
@@ -421,22 +373,24 @@ li {
 }
 
 /* ===== Ô chọn lớp ===== */
-.opt {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--line);
-  cursor: pointer;
+.opts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 10px;
 }
 
-.opt:last-of-type {
-  border-bottom: 0;
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 0;
+  font-size: 12.5px;
+  cursor: pointer;
 }
 
 .opt input {
   flex: none;
-  margin: 2px 0 0;
+  margin: 0;
   width: 15px;
   height: 15px;
   accent-color: var(--accent);
@@ -444,25 +398,6 @@ li {
 
 .opt input:disabled {
   cursor: default;
-}
-
-.opt span {
-  display: block;
-  min-width: 0;
-}
-
-.opt b {
-  display: block;
-  font-size: 12.5px;
-  color: var(--ink);
-}
-
-.opt i {
-  display: block;
-  font-style: normal;
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--muted);
 }
 
 .note {
@@ -496,13 +431,13 @@ a:hover {
 /* ===== Liên hệ ===== */
 .links {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
 }
 
 .links a {
   display: block;
-  padding: 8px 10px;
+  padding: 6px 4px;
   border: 1px solid var(--line);
   border-radius: 7px;
   background: var(--surface-alt);
@@ -527,8 +462,8 @@ a:hover {
 
 /* ===== Chân trang ===== */
 footer {
-  margin: 18px 16px 0;
-  padding-top: 12px;
+  margin: 10px 16px 0;
+  padding-top: 8px;
   border-top: 1px solid var(--line);
   text-align: center;
   font-size: 11.5px;
