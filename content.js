@@ -9,7 +9,7 @@
   const adListeners = [];
 
   const NS = {
-    VERSION: "0.1.0",
+    VERSION: "0.2.0",
 
     // Bật sẵn để không bỏ lọt trong lúc chờ service worker trả lời. Trang trong
     // danh sách bỏ qua sẽ được thu dọn ở lượt apply() đầu tiên.
@@ -133,6 +133,13 @@
     // Popunder tính chung vào nhóm popup: với người dùng thì cả hai đều là thứ
     // tự nhảy ra mà họ không bảo.
     if (d.op === "popunder") NS.report("popup", d.data);
+    if (d.op === "redirect" && typeof d.data === "string") {
+      try {
+        chrome.runtime.sendMessage({ op: "learnRedirect", host: d.data }, () => {
+          void chrome.runtime.lastError;
+        });
+      } catch (e) {}
+    }
   });
 
   try {

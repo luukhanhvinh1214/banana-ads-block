@@ -132,6 +132,8 @@
   const noteBlocked = (url) => {
     NS.popBlocked++;
     NS.post("popunder", 1);
+    const host = hostOf(url);
+    if (host) NS.post("redirect", host);
     NS.log("chặn popunder:", String(url).slice(0, 120));
   };
 
@@ -335,7 +337,10 @@
     else a.setAttribute("target", snap.target);
   };
 
-  // Pha capture để thấy trước mã của trang, và bắt cả pointerdown vì nhiều bộ
+  // Pha capture trên window, không phải document: bộ pop trên baprang.net
+  // nghe pointerdown capture ở window, chạy trước document, nên lúc nó gọi
+  // window.open thì lastClick còn cũ và lọt qua. Đăng ký từ document_start nên
+  // bộ nghe này luôn đứng đầu hàng ở window. Bắt cả pointerdown vì nhiều bộ
   // popunder nổ ngay từ đó chứ không chờ click.
   const onActivation = (event) => {
     // Sự kiện do mã trang tự bắn ra không phải thao tác của người dùng, và tin
@@ -368,7 +373,7 @@
 
   for (const type of ["pointerdown", "mousedown", "click", "auxclick"]) {
     try {
-      document.addEventListener(type, onActivation, true);
+      window.addEventListener(type, onActivation, true);
     } catch (e) {}
   }
 

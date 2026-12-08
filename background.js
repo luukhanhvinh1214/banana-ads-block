@@ -10,6 +10,7 @@ const KEY_OPTS = "bab_opts";
 const KEY_STATS = "bab_stats";
 const KEY_BLOCK = "bab_block";
 const KEY_POSTERS = "bab_posters";
+const KEY_REDIRECTS = "bab_redirects";
 
 // Hai trang có nhãn tài trợ riêng và có tên nhà quảng cáo đọc được, nên chặn
 // theo tài khoản mới làm được ở đây. Trang khác không có gì để bám.
@@ -19,6 +20,21 @@ const SITES = {
 };
 
 const POSTER_MAX = 500;
+const REDIRECT_SITES_MAX = 300;
+const REDIRECT_PER_SITE = 200;
+
+// Bản sao của baseDomain trong src/ba_core.js, vì file đó chạy ở MAIN world và
+// service worker không nạp được nó. Sửa một chỗ thì sửa cả chỗ kia.
+const SECOND_LEVEL = /^(?:com|net|org|edu|gov|ac|co|or|ne|go|mil|int|biz|info|name|pro|health)$/;
+const baseDomain = (host) => {
+  const parts = String(host).toLowerCase().split(".");
+  const n = parts.length;
+  const keep = n > 2 && parts[n - 1].length === 2 && SECOND_LEVEL.test(parts[n - 2]) ? 3 : 2;
+  return parts.slice(-keep).join(".");
+};
+
+// Một tên miền sai dạng làm updateDynamicRules từ chối cả lô.
+const DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 
 const siteOf = (host) => {
   if (!host) return "";
@@ -39,6 +55,7 @@ const DEFAULT_OPTS = {
 const DEFAULT_STATS = { network: 0, cosmetic: 0, popup: 0, video: 0 };
 
 // Dải id riêng cho luật động, tránh đụng dải của rules/*.json (1000 và 20000).
+const REDIRECT_RULE_BASE = 800000;
 const ALLOW_RULE_BASE = 900000;
 
 // tabId -> số lần chặn trong lần tải trang hiện tại.
@@ -48,7 +65,7 @@ const asMap = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
 
 const getState = async () => {
   const res = await chrome.storage.local.get([
-    KEY_ENABLED, KEY_ALLOWLIST, KEY_OPTS, KEY_STATS, KEY_BLOCK, KEY_POSTERS,
+    KEY_ENABLED, KEY_ALLOWLIST, KEY_OPTS, KEY_STATS, KEY_BLOCK, KEY_POSTERS, KEY_REDIRECTS,
   ]);
   return {
     enabled: res[KEY_ENABLED] !== false,
@@ -57,6 +74,7 @@ const getState = async () => {
     stats: Object.assign({}, DEFAULT_STATS, res[KEY_STATS]),
     block: asMap(res[KEY_BLOCK]),
     posters: asMap(res[KEY_POSTERS]),
+    redirects: asMap(res[KEY_REDIRECTS]),
   };
 };
 
@@ -121,10 +139,42 @@ const syncAllowRules = async (state) => {
   await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
 };
 
+// Lớp dự phòng cho lớp khiên: tên miền quảng cáo mà lớp khiên từng chặn được
+// trên một trang thì bị chặn luôn ở tầng mạng, nên lần sau lớp khiên có trượt
+// thì tab quảng cáo vẫn không mở được. Chỉ chặn khi cú điều hướng xuất phát từ
+// chính trang đó: lớp khiên chặn nhầm một liên kết Drive thì chỉ hỏng ở trang
+// ấy, không khoá Google ở mọi nơi.
+const syncRedirectRules = async (state) => {
+  const old = await chrome.declarativeNetRequest.getDynamicRules();
+  const removeRuleIds = old
+    .filter((r) => r.id >= REDIRECT_RULE_BASE && r.id < ALLOW_RULE_BASE)
+    .map((r) => r.id);
+
+  const on = state.enabled && state.opts.popunder !== false;
+  const sites = on ? Object.keys(state.redirects) : [];
+  const addRules = sites
+    .filter((site) => DOMAIN.test(site) && !state.allowlist.some((h) => baseDomain(h) === site))
+    .map((site) => [site, (state.redirects[site] || []).filter((d) => DOMAIN.test(d))])
+    .filter(([, ads]) => ads.length)
+    .map(([site, ads], i) => ({
+      id: REDIRECT_RULE_BASE + i,
+      priority: 1,
+      action: { type: "block" },
+      condition: {
+        requestDomains: ads,
+        initiatorDomains: [site],
+        resourceTypes: ["main_frame", "sub_frame"],
+      },
+    }));
+
+  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
+};
+
 const syncAll = async () => {
   const state = await getState();
   await syncRulesets(state);
   await syncAllowRules(state);
+  await syncRedirectRules(state).catch(() => {});
   await broadcast(state);
   return state;
 };
@@ -198,6 +248,38 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.status !== "loading") return;
   tabHits.delete(tabId);
   paintBadge(tabId);
+});
+
+// Luật chặn chuyển hướng chỉ chặn được cú tải trang; tab thì trình duyệt đã
+// mở trước đó, còn lại một trang lỗi trống. Tab do trang khác mở ra mà đi tới
+// tên miền đã học từ chính trang mở nó thì đóng luôn.
+const closeLearnedPop = async (tab, url) => {
+  if (!tab || tab.openerTabId === undefined || !url) return;
+  const ad = baseDomain(hostOf(url));
+  if (!DOMAIN.test(ad)) return;
+  const state = await getState();
+  if (!state.enabled || state.opts.popunder === false) return;
+  let opener;
+  try {
+    opener = await chrome.tabs.get(tab.openerTabId);
+  } catch (e) {
+    return;
+  }
+  const site = baseDomain(hostOf(opener.url || ""));
+  const list = state.redirects[site];
+  if (!Array.isArray(list) || !list.includes(ad)) return;
+  if (state.allowlist.some((h) => baseDomain(h) === site)) return;
+  chrome.tabs.remove(tab.id).catch(() => {});
+  addHits(opener.id, 1);
+  bumpStats({ popup: 1 });
+};
+
+chrome.tabs.onCreated.addListener((tab) => {
+  closeLearnedPop(tab, tab.pendingUrl || tab.url).catch(() => {});
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.url) closeLearnedPop(tab, changeInfo.url).catch(() => {});
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
@@ -332,6 +414,27 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       });
       chrome.storage.local.set({ [KEY_POSTERS]: posters }, () => {
         getState().then(broadcast);
+      });
+    });
+    return;
+  }
+
+  // Trang tính theo tab gửi, không theo lời khai trong thông điệp: mã của trang
+  // giả được thông điệp này qua postMessage, nhưng chỉ chặn được chính nó.
+  if (msg.op === "learnRedirect") {
+    const site = baseDomain(hostOf((sender.tab && sender.tab.url) || ""));
+    const ad = baseDomain(String(msg.host || ""));
+    if (!DOMAIN.test(site) || !DOMAIN.test(ad) || site === ad) return;
+    getState().then((state) => {
+      const list = Array.isArray(state.redirects[site]) ? state.redirects[site] : [];
+      if (list.includes(ad)) return;
+      const redirects = Object.assign({}, state.redirects, {
+        [site]: list.concat([ad]).slice(-REDIRECT_PER_SITE),
+      });
+      const keys = Object.keys(redirects);
+      for (const k of keys.slice(0, Math.max(0, keys.length - REDIRECT_SITES_MAX))) delete redirects[k];
+      chrome.storage.local.set({ [KEY_REDIRECTS]: redirects }, () => {
+        getState().then(syncRedirectRules).catch(() => {});
       });
     });
     return;
