@@ -101,6 +101,15 @@
   let clickedLinkHost = "";
   let armed = null;
 
+  // Hỏi thẳng Chrome thay vì tự đếm cú bấm: bấm vào trình phát nằm trong iframe
+  // khác tên miền thì khung cha không nhận được sự kiện chuột nào, nhưng Chrome
+  // vẫn cấp quyền mở tab cho khung cha, và bộ pop trên baprang.net nghe blur để
+  // tận dụng đúng khe đó. Đồng hồ lastClick chỉ còn là đường lui.
+  const gesture = () =>
+    navigator.userActivation
+      ? navigator.userActivation.isActive
+      : Date.now() - lastClick <= GESTURE_MS;
+
   const linkOf = (node) => (node && node.closest ? node.closest("a[href]") : null);
 
   const hostOf = (url) => {
@@ -154,7 +163,7 @@
   const shouldBlock = (url, features) => {
     if (!guarding()) return false;
     if (SIZED.test(features == null ? "" : String(features))) return false;
-    if (Date.now() - lastClick > GESTURE_MS) return false;
+    if (!gesture()) return false;
     if (!url) return true;
     return unwanted(url);
   };
@@ -202,7 +211,7 @@
   // được, trang không cần giành việc đó.
   const tabUnderSwap = (url) => {
     if (!guarding() || !url) return false;
-    if (Date.now() - lastClick > GESTURE_MS) return false;
+    if (!gesture()) return false;
     if (!clickedLinkHost || !NS.sameSite(clickedLinkHost)) return false;
     const host = hostOf(url);
     return !!host && NS.sameSite(host);
